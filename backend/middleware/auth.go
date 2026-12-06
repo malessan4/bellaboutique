@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -23,8 +24,11 @@ func AuthRequired(jwtSecret string) gin.HandlerFunc {
 			return
 		}
 		token, err := jwt.Parse(parts[1], func(token *jwt.Token) (interface{}, error) {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, fmt.Errorf("metodo de firma inesperado: %v", token.Header["alg"])
+			}
 			return []byte(jwtSecret), nil
-		})
+		}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 		if err != nil || !token.Valid {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Token invalido o expirado"})
 			c.Abort()
@@ -36,9 +40,15 @@ func AuthRequired(jwtSecret string) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
+		role, ok := claims["role"].(string)
+		if !ok || role != "admin" {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Acceso denegado"})
+			c.Abort()
+			return
+		}
 		c.Set("user_id", claims["user_id"])
 		c.Set("email", claims["email"])
-		c.Set("role", claims["role"])
+		c.Set("role", role)
 		c.Next()
 	}
 }

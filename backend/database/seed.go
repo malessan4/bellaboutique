@@ -1,7 +1,11 @@
 package database
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
 	"log"
+	"time"
 
 	"bellaboutique/config"
 	"bellaboutique/models"
@@ -275,4 +279,119 @@ func Seed(db *gorm.DB, cfg *config.Config) {
 	}
 	db.Where(models.User{Email: cfg.AdminEmail}).FirstOrCreate(&admin)
 	log.Println("Datos iniciales sembrados exitosamente!")
+}
+
+// SeedDemoOrders inserts 5 sample orders when DEMO_MODE is enabled and no orders exist yet.
+func SeedDemoOrders(db *gorm.DB) {
+	var orderCount int64
+	db.Model(&models.Order{}).Count(&orderCount)
+	if orderCount > 0 {
+		return
+	}
+
+	var products []models.Product
+	db.Limit(6).Find(&products)
+	if len(products) == 0 {
+		return
+	}
+
+	type sampleCustomer struct {
+		name     string
+		email    string
+		phone    string
+		address  string
+		city     string
+		province string
+		zip      string
+		status   string
+		notes    string
+		daysAgo  int
+	}
+
+	samples := []sampleCustomer{
+		{"Sofía Martínez", "sofia.martinez@example.com", "11 4521-8890", "Av. Santa Fe 2450, Piso 4B", "Palermo", "Ciudad Autónoma de Buenos Aires (CABA)", "1425", "paid", "Entregar de 14 a 18 hs", 5},
+		{"Valentina Gómez", "valentina.gomez@example.com", "351 612-3341", "Bv. San Juan 580", "Córdoba", "Córdoba", "5000", "shipped", "Regalo, incluir tarjeta", 4},
+		{"Camila Rodríguez", "camila.rod@example.com", "341 598-2210", "Bv. Oroño 1120", "Rosario", "Santa Fe", "2000", "paid", "", 3},
+		{"Lucía Fernández", "lucia.fernandez@example.com", "261 487-9901", "Av. Arístides Villanueva 315", "Mendoza", "Mendoza", "5500", "pending", "Pendiente de confirmación de pago", 1},
+		{"Martina López", "martina.lopez@example.com", "221 511-4420", "Calle 12 N° 845", "La Plata", "Buenos Aires", "1900", "cancelled", "Pedido de ejemplo cancelado", 2},
+	}
+
+	now := time.Now()
+	for idx, s := range samples {
+		p1 := products[idx%len(products)]
+		p2 := products[(idx+1)%len(products)]
+
+		selected := []models.Product{p1}
+		if len(products) > 1 && idx%2 == 0 {
+			selected = append(selected, p2)
+		}
+
+		var items []models.OrderItem
+		var subtotal float64
+		for _, p := range selected {
+			price := p.Price
+			if p.SalePrice != nil && *p.SalePrice > 0 && *p.SalePrice < p.Price {
+				price = *p.SalePrice
+			}
+			size := "M"
+			if len(p.Sizes) > 0 {
+				size = p.Sizes[0]
+			}
+			color := "Negro"
+			if len(p.Colors) > 0 {
+				color = p.Colors[0]
+			}
+			qty := 1
+			sub := price * float64(qty)
+			subtotal += sub
+			items = append(items, models.OrderItem{
+				ProductID:   p.ID,
+				ProductName: p.Name,
+				Size:        size,
+				Color:       color,
+				Price:       price,
+				Quantity:    qty,
+				Subtotal:    sub,
+			})
+		}
+
+		shipping := 2500.0
+		if subtotal >= 30000 {
+			shipping = 0
+		}
+
+		tokBytes := make([]byte, 32)
+		_, _ = rand.Read(tokBytes)
+
+		createdAt := now.Add(-time.Duration(s.daysAgo*24) * time.Hour)
+		order := models.Order{
+			Model:           gorm.Model{CreatedAt: createdAt, UpdatedAt: createdAt},
+			CustomerName:    s.name,
+			CustomerEmail:   s.email,
+			CustomerPhone:   s.phone,
+			ShippingAddress: s.address,
+			City:            s.city,
+			Province:        s.province,
+			PostalCode:      s.zip,
+			Subtotal:        subtotal,
+			ShippingCost:    shipping,
+			Total:           subtotal + shipping,
+			Status:          s.status,
+			MPPaymentID:     fmt.Sprintf("DEMO-SEED-%d", idx+1),
+			PublicToken:     hex.EncodeToString(tokBytes),
+			StockDeducted:   s.status == "paid" || s.status == "shipped",
+			Notes:           s.notes,
+		}
+		if err := db.Create(&order).Error; err != nil {
+			log.Println("Error sembrando pedido demo:", err)
+			continue
+		}
+		for i := range items {
+			items[i].OrderID = order.ID
+		}
+		if err := db.CreateInBatches(&items, 20).Error; err != nil {
+			log.Println("Error sembrando items de pedido demo:", err)
+		}
+	}
+	log.Println("Pedidos de demostracion sembrados exitosamente!")
 }

@@ -18,6 +18,8 @@ type Order struct {
 	Status          string      `json:"status" gorm:"default:pending"`
 	MPPaymentID     string      `json:"mp_payment_id"`
 	MPPreferenceID  string      `json:"mp_preference_id"`
+	PublicToken     string      `json:"public_token" gorm:"uniqueIndex;size:64"`
+	StockDeducted   bool        `json:"-" gorm:"default:false"`
 	Notes           string      `json:"notes"`
 }
 

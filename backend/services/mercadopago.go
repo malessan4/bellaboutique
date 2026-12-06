@@ -2,14 +2,21 @@ package services
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"time"
 
 	"bellaboutique/models"
 )
+
+var mpHTTPClient = &http.Client{Timeout: 15 * time.Second}
 
 type MPItem struct {
 	ID          string  `json:"id"`
@@ -47,13 +54,15 @@ type MPPreferenceResponse struct {
 }
 
 type MPPaymentResponse struct {
-	ID                int64  `json:"id"`
-	Status            string `json:"status"`
-	StatusDetail      string `json:"status_detail"`
-	ExternalReference string `json:"external_reference"`
+	ID                int64   `json:"id"`
+	Status            string  `json:"status"`
+	StatusDetail      string  `json:"status_detail"`
+	ExternalReference string  `json:"external_reference"`
+	TransactionAmount float64 `json:"transaction_amount"`
+	CurrencyID        string  `json:"currency_id"`
 }
 
-func CreateMPPreference(order *models.Order, items []models.OrderItem, accessToken, frontendURL string) (*MPPreferenceResponse, error) {
+func CreateMPPreference(order *models.Order, items []models.OrderItem, accessToken, frontendURL, backendURL string) (*MPPreferenceResponse, error) {
 	mpItems := make([]MPItem, 0, len(items)+1)
 	for _, item := range items {
 		mpItems = append(mpItems, MPItem{
@@ -74,20 +83,23 @@ func CreateMPPreference(order *models.Order, items []models.OrderItem, accessTok
 
 	orderRef := fmt.Sprintf("%d", order.ID)
 	prefReq := MPPreferenceRequest{
-		Items:  mpItems,
+		Items:             mpItems,
 		ExternalReference: orderRef,
 	}
 
 	// back_urls y auto_return solo funcionan con URLs publicas (no localhost)
-	if !strings.Contains(frontendURL, "localhost") {
+	if frontendURL != "" && !strings.Contains(frontendURL, "localhost") {
+		cleanFrontend := strings.TrimRight(frontendURL, "/")
 		prefReq.BackURLs = MPBackURLs{
-			Success: frontendURL + "/pago/exitoso?order=" + orderRef,
-			Failure: frontendURL + "/pago/fallido?order=" + orderRef,
-			Pending: frontendURL + "/pago/pendiente?order=" + orderRef,
+			Success: cleanFrontend + "/pago/exitoso?order=" + orderRef,
+			Failure: cleanFrontend + "/pago/fallido?order=" + orderRef,
+			Pending: cleanFrontend + "/pago/pendiente?order=" + orderRef,
 		}
 		prefReq.AutoReturn = "approved"
-		// Le decimos a MP donde avisarnos que el pago fue aprobado (Webhook)
-		prefReq.NotificationURL = "https://bellaboutique.onrender.com/api/payments/webhook"
+	}
+
+	if backendURL != "" && !strings.Contains(backendURL, "localhost") {
+		prefReq.NotificationURL = strings.TrimRight(backendURL, "/") + "/api/payments/webhook"
 	}
 
 	body, err := json.Marshal(prefReq)
@@ -101,8 +113,7 @@ func CreateMPPreference(order *models.Order, items []models.OrderItem, accessTok
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	resp, err := mpHTTPClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -121,18 +132,79 @@ func CreateMPPreference(order *models.Order, items []models.OrderItem, accessTok
 }
 
 func GetMPPayment(paymentID, accessToken string) (*MPPaymentResponse, error) {
-	req, err := http.NewRequest("GET", fmt.Sprintf("https://api.mercadopago.com/v1/payments/%s", paymentID), nil)
+	if strings.TrimSpace(paymentID) == "" {
+		return nil, fmt.Errorf("paymentID vacio")
+	}
+	endpoint := fmt.Sprintf("https://api.mercadopago.com/v1/payments/%s", url.PathEscape(paymentID))
+	req, err := http.NewRequest("GET", endpoint, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
-	client := &http.Client{}
-	resp, err := client.Do(req)
+	resp, err := mpHTTPClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		respBody, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("error al consultar pago en MercadoPago (%d): %s", resp.StatusCode, string(respBody))
+	}
+
 	var payment MPPaymentResponse
-	json.NewDecoder(resp.Body).Decode(&payment)
+	if err := json.NewDecoder(resp.Body).Decode(&payment); err != nil {
+		return nil, fmt.Errorf("error al decodificar respuesta de MercadoPago: %w", err)
+	}
 	return &payment, nil
+}
+
+// VerifyMPWebhookSignature validates MercadoPago's x-signature HMAC-SHA256 header.
+func VerifyMPWebhookSignature(xSignature, xRequestID, dataID, secret string) bool {
+	if secret == "" || dataID == "" || xSignature == "" {
+		return false
+	}
+
+	var ts, v1 string
+	for _, part := range strings.Split(xSignature, ",") {
+		kv := strings.SplitN(strings.TrimSpace(part), "=", 2)
+		if len(kv) != 2 {
+			continue
+		}
+		k := strings.TrimSpace(kv[0])
+		v := strings.TrimSpace(kv[1])
+		switch k {
+		case "ts":
+			ts = v
+		case "v1":
+			v1 = v
+		}
+	}
+
+	if ts == "" || v1 == "" {
+		return false
+	}
+
+	var manifest strings.Builder
+	manifest.WriteString("id:")
+	manifest.WriteString(strings.ToLower(dataID))
+	manifest.WriteString(";")
+	if xRequestID != "" {
+		manifest.WriteString("request-id:")
+		manifest.WriteString(xRequestID)
+		manifest.WriteString(";")
+	}
+	manifest.WriteString("ts:")
+	manifest.WriteString(ts)
+	manifest.WriteString(";")
+
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(manifest.String()))
+	expected := mac.Sum(nil)
+
+	sigBytes, err := hex.DecodeString(strings.ToLower(v1))
+	if err != nil {
+		return false
+	}
+	return hmac.Equal(expected, sigBytes)
 }
