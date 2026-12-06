@@ -48,14 +48,20 @@
           </div>
         </div>
 
+        <!-- Stock status -->
+        <p class="stock-status" v-if="product.stock <= 0" style="color:#ff5b5b">Sin stock disponible</p>
+        <p class="stock-status" v-else-if="product.stock <= 5" style="color:var(--c-gold)">¡Últimas {{ product.stock }} unidades!</p>
+
         <!-- Add to Cart -->
         <div class="product-actions">
           <div class="qty-selector">
-            <button @click="qty = Math.max(1, qty - 1)">-</button>
+            <button @click="qty = Math.max(1, qty - 1)" :disabled="product.stock <= 0">-</button>
             <span>{{ qty }}</span>
-            <button @click="qty++">+</button>
+            <button @click="qty = Math.min(product.stock || 1, qty + 1)" :disabled="product.stock <= 0 || qty >= product.stock">+</button>
           </div>
-          <button class="btn btn-primary btn-lg" style="flex:1" @click="addToCart">Agregar al carrito</button>
+          <button class="btn btn-primary btn-lg" style="flex:1" :disabled="product.stock <= 0" @click="addToCart">
+            {{ product.stock <= 0 ? 'Sin stock' : 'Agregar al carrito' }}
+          </button>
         </div>
 
         <!-- Extras -->
@@ -76,7 +82,7 @@
     <div class="related-section" v-if="related.length">
       <h2 class="section-title" style="text-align:center;margin-bottom:var(--sp-8)">También te puede gustar</h2>
       <div class="products-grid">
-        <ProductCard v-for="p in related" :key="p.id" :product="p" />
+        <ProductCard v-for="p in related" :key="p.ID || p.id" :product="p" />
       </div>
     </div>
   </div>
@@ -144,8 +150,9 @@ async function loadProduct() {
     selectedColor.value = product.value.colors?.[0] || ''
     
     // Load related
+    const currentId = product.value.ID || product.value.id
     const relRes = await productsApi.getAll({ category: product.value.category?.slug, limit: 4 })
-    related.value = (relRes.data.products || []).filter(p => p.id !== product.value.id).slice(0,4)
+    related.value = (relRes.data.products || []).filter(p => (p.ID || p.id) !== currentId).slice(0,4)
   } catch(e) {
     console.error(e)
   } finally {
@@ -154,6 +161,7 @@ async function loadProduct() {
 }
 
 function addToCart() {
+  if (product.value.stock <= 0) return toast.error('Producto sin stock')
   if (product.value.sizes?.length && !selectedSize.value) return toast.error('Selecciona un talle')
   if (product.value.colors?.length && !selectedColor.value) return toast.error('Selecciona un color')
   
@@ -210,7 +218,8 @@ onMounted(loadProduct)
 .color-chip:hover { transform: scale(1.1); }
 .color-chip.active { box-shadow: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-rose); border-color: transparent; }
 
-.product-actions { display: flex; gap: var(--sp-4); margin-bottom: var(--sp-8); margin-top: var(--sp-8); }
+.product-actions { display: flex; gap: var(--sp-4); margin-bottom: var(--sp-8); margin-top: var(--sp-4); }
+.stock-status { font-size: 0.85rem; font-weight: 500; margin-top: var(--sp-4); }
 .qty-selector { display: flex; align-items: center; border: 1px solid var(--c-border); border-radius: var(--r-full); padding: 0.25rem; }
 .qty-selector button { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--c-text); font-size: 1.2rem; }
 .qty-selector span { width: 40px; text-align: center; font-weight: 500; }

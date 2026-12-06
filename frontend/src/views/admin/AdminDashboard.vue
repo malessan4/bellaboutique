@@ -35,12 +35,12 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="o in recentOrders" :key="o.id">
-              <td>#{{ o.id }}</td>
+            <tr v-for="o in recentOrders" :key="o.ID">
+              <td>#{{ o.ID }}</td>
               <td>{{ o.customer_name }}</td>
-              <td>{{ fmt(o.total_amount) }}</td>
+              <td>{{ fmt(o.total) }}</td>
               <td><span class="badge" :class="'badge-'+o.status">{{ o.status }}</span></td>
-              <td>{{ new Date(o.created_at).toLocaleDateString() }}</td>
+              <td>{{ formatDate(o.CreatedAt) }}</td>
             </tr>
             <tr v-if="recentOrders.length===0">
               <td colspan="5" style="text-align:center;color:var(--c-text-muted)">No hay pedidos recientes</td>
@@ -55,18 +55,23 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import AdminSidebar from '@/components/admin/AdminSidebar.vue'
-import api from '@/api'
+import { ordersApi } from '@/api'
 
 const loading = ref(true)
 const stats = ref({ total_orders: 0, total_revenue: 0, pending_orders: 0 })
 const recentOrders = ref([])
 
-function fmt(p){return new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(p)}
+function fmt(p){return new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(p || 0)}
+function formatDate(d){return d ? new Date(d).toLocaleDateString('es-AR') : '-'}
 
 onMounted(async () => {
   try {
-    const res = await api.get('/admin/stats')
-    stats.value = res.data.stats
+    const res = await ordersApi.getStats()
+    stats.value = {
+      total_orders: res.data.total_orders || 0,
+      total_revenue: res.data.total_revenue || 0,
+      pending_orders: res.data.pending_orders || 0,
+    }
     recentOrders.value = res.data.recent_orders || []
   } catch(e) {
     console.error(e)

@@ -13,8 +13,8 @@
       <p style="color:var(--c-text-muted); font-size:1.1rem; margin-bottom:var(--sp-6)">Tu pedido ha sido procesado exitosamente.</p>
       
       <div class="order-info">
-        <p>Número de orden: <strong>#{{ orderId }}</strong></p>
-        <p style="font-size:0.9rem; margin-top:var(--sp-2)">Recibirás un email con los detalles de tu pedido a la brevedad.</p>
+        <p v-if="orderId">Número de orden: <strong>#{{ orderId }}</strong></p>
+        <p style="font-size:0.9rem; margin-top:var(--sp-2)">Guardá tu número de orden como comprobante. Nuestro equipo preparará tu envío a la brevedad.</p>
       </div>
       
       <div class="actions">
@@ -31,7 +31,7 @@ import { useCartStore } from '@/stores/cart'
 
 const route = useRoute()
 const cart = useCartStore()
-const orderId = route.query.order || '1000'
+const orderId = route.query.order || ''
 
 onMounted(() => {
   cart.clear()

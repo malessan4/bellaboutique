@@ -48,14 +48,19 @@ export const categoriesApi = {
 
 export const ordersApi = {
   create: (data) => api.post('/api/orders', data),
-  getById: (id) => api.get(`/api/orders/${id}`),
+  getById: (id, token) => api.get(`/api/orders/${id}`, { params: { token } }),
   getAll: (params) => api.get('/api/admin/orders', { params }),
   update: (id, data) => api.put(`/api/admin/orders/${id}`, data),
   getStats: () => api.get('/api/admin/stats'),
 }
 
 export const paymentsApi = {
-  create: (orderId) => api.post('/api/payments/create', { order_id: orderId }),
+  create: (orderId, publicToken) => api.post('/api/payments/create', { order_id: orderId, public_token: publicToken }),
+  simulateDemo: (orderId, publicToken, outcome) => api.post('/api/payments/demo-simulate', { order_id: orderId, public_token: publicToken, outcome }),
+}
+
+export const configApi = {
+  getPublic: () => api.get('/api/config/public'),
 }
 
 export const authApi = {

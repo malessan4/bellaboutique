@@ -13,6 +13,7 @@ const routes = [
   { path: '/admin', component: () => import('@/views/admin/AdminDashboard.vue'), meta: { requiresAuth: true, title: 'Dashboard — Admin' } },
   { path: '/admin/productos', component: () => import('@/views/admin/AdminProducts.vue'), meta: { requiresAuth: true, title: 'Productos — Admin' } },
   { path: '/admin/pedidos', component: () => import('@/views/admin/AdminOrders.vue'), meta: { requiresAuth: true, title: 'Pedidos — Admin' } },
+  { path: '/:pathMatch(.*)*', component: () => import('@/views/NotFoundView.vue'), meta: { title: 'Página no encontrada — Bella Boutique' } },
 ]
 
 const router = createRouter({

@@ -86,7 +86,7 @@
             <div v-for="i in 8" :key="i" class="skeleton" style="aspect-ratio:3/4"></div>
           </template>
           <template v-else>
-            <ProductCard v-for="p in products" :key="p.id" :product="p" />
+            <ProductCard v-for="p in products" :key="p.ID || p.id" :product="p" />
           </template>
         </div>
       </div>

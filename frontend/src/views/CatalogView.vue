@@ -55,7 +55,7 @@
             <div v-for="i in 8" :key="i" class="skeleton" style="aspect-ratio:3/4"></div>
           </template>
           <template v-else-if="products.length > 0">
-            <ProductCard v-for="p in products" :key="p.id" :product="p" />
+            <ProductCard v-for="p in products" :key="p.ID || p.id" :product="p" />
           </template>
           <div v-else class="empty-state">
             <p>No se encontraron productos.</p>
@@ -98,7 +98,13 @@ const filters = ref({
 async function fetchProducts() {
   loading.value = true
   try {
-    const params = { page: page.value, ...filters.value }
+    const params = { page: page.value }
+    if (filters.value.category) params.category = filters.value.category
+    if (filters.value.search) params.search = filters.value.search
+    if (filters.value.min !== '' && filters.value.min !== null) params.min_price = filters.value.min
+    if (filters.value.max !== '' && filters.value.max !== null) params.max_price = filters.value.max
+    if (filters.value.sort) params.sort = filters.value.sort
+
     const res = await productsApi.getAll(params)
     products.value = res.data?.products || []
     total.value = res.data?.total || 0
