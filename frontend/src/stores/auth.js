@@ -2,26 +2,44 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { authApi } from '@/api'
 
+// Limpiar posibles restos antiguos en localStorage
+try {
+  localStorage.removeItem('bb_token')
+  localStorage.removeItem('bb_user')
+} catch {}
+
 export const useAuthStore = defineStore('auth', () => {
-  const token = ref(localStorage.getItem('bb_token') || '')
-  const user = ref(JSON.parse(localStorage.getItem('bb_user') || 'null'))
-  const isAuthenticated = computed(() => !!token.value)
+  const user = ref(null)
+  const checked = ref(false)
+  const isAuthenticated = computed(() => !!user.value)
+
+  async function checkSession(force = false) {
+    if (checked.value && !force) return isAuthenticated.value
+    try {
+      const res = await authApi.me()
+      user.value = res.data?.user || null
+    } catch {
+      user.value = null
+    } finally {
+      checked.value = true
+    }
+    return isAuthenticated.value
+  }
 
   async function login(email, password) {
     const res = await authApi.login(email, password)
-    token.value = res.data.token
-    user.value = res.data.user
-    localStorage.setItem('bb_token', token.value)
-    localStorage.setItem('bb_user', JSON.stringify(user.value))
-    return true
+    user.value = res.data?.user || null
+    checked.value = true
+    return !!user.value
   }
 
-  function logout() {
-    token.value = ''
+  async function logout() {
+    try {
+      await authApi.logout()
+    } catch {}
     user.value = null
-    localStorage.removeItem('bb_token')
-    localStorage.removeItem('bb_user')
+    checked.value = false
   }
 
-  return { token, user, isAuthenticated, login, logout }
+  return { user, checked, isAuthenticated, checkSession, login, logout }
 })

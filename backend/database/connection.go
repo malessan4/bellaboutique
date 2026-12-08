@@ -28,6 +28,7 @@ func AutoMigrate(db *gorm.DB) {
 		&models.User{},
 		&models.Order{},
 		&models.OrderItem{},
+		&models.LoginLog{},
 	)
 	if err != nil {
 		log.Fatal("Error en migraciones:", err)

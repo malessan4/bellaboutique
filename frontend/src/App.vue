@@ -9,7 +9,6 @@
               ✨ <strong>Modo Demo</strong> — Podés simular compras al instante o probar la conexión real con MercadoPago Sandbox
             </span>
             <div class="demo-banner__actions">
-              <router-link to="/admin/login" class="demo-banner__link">Ver Panel Admin →</router-link>
               <button class="demo-banner__close" @click="bannerDismissed = true" aria-label="Cerrar aviso">✕</button>
             </div>
           </div>
@@ -41,7 +40,7 @@ const route = useRoute()
 const toast = ref(null)
 const configStore = useConfigStore()
 const bannerDismissed = ref(false)
-const showLayout = computed(() => !(route.path.startsWith('/admin') && route.path !== '/admin/login'))
+const showLayout = computed(() => !route.path.startsWith('/admin'))
 
 onMounted(() => {
   configStore.load()

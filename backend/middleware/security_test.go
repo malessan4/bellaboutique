@@ -33,7 +33,10 @@ func makeJWT(t *testing.T, secret string, method jwt.SigningMethod, role string)
 func TestAuthRequired(t *testing.T) {
 	secret := "test-secret-with-enough-length-32chars"
 	r := gin.New()
-	r.GET("/admin/test", AuthRequired(secret), func(c *gin.Context) {
+	r.GET("/admin/test", AuthRequired(secret, nil), func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"ok": true})
+	})
+	r.POST("/admin/test", AuthRequired(secret, nil), func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"ok": true})
 	})
 
@@ -41,6 +44,40 @@ func TestAuthRequired(t *testing.T) {
 		tok := makeJWT(t, secret, jwt.SigningMethodHS256, "admin")
 		req := httptest.NewRequest(http.MethodGet, "/admin/test", nil)
 		req.Header.Set("Authorization", "Bearer "+tok)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", w.Code)
+		}
+	})
+
+	t.Run("valid admin HttpOnly cookie on GET", func(t *testing.T) {
+		tok := makeJWT(t, secret, jwt.SigningMethodHS256, "admin")
+		req := httptest.NewRequest(http.MethodGet, "/admin/test", nil)
+		req.AddCookie(&http.Cookie{Name: AdminCookieName, Value: tok})
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", w.Code)
+		}
+	})
+
+	t.Run("cookie POST without X-Requested-With returns 403", func(t *testing.T) {
+		tok := makeJWT(t, secret, jwt.SigningMethodHS256, "admin")
+		req := httptest.NewRequest(http.MethodPost, "/admin/test", nil)
+		req.AddCookie(&http.Cookie{Name: AdminCookieName, Value: tok})
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("expected 403, got %d", w.Code)
+		}
+	})
+
+	t.Run("cookie POST with X-Requested-With returns 200", func(t *testing.T) {
+		tok := makeJWT(t, secret, jwt.SigningMethodHS256, "admin")
+		req := httptest.NewRequest(http.MethodPost, "/admin/test", nil)
+		req.AddCookie(&http.Cookie{Name: AdminCookieName, Value: tok})
+		req.Header.Set("X-Requested-With", "XMLHttpRequest")
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
 		if w.Code != http.StatusOK {

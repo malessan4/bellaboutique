@@ -1,23 +1,19 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080',
+  baseURL: '',
   timeout: 15000,
-  headers: { 'Content-Type': 'application/json' }
-})
-
-api.interceptors.request.use(config => {
-  const token = localStorage.getItem('bb_token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
+  withCredentials: true,
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest'
+  }
 })
 
 api.interceptors.response.use(
   res => res,
   err => {
     if (err.response?.status === 401) {
-      localStorage.removeItem('bb_token')
-      localStorage.removeItem('bb_user')
       if (window.location.pathname.startsWith('/admin') && !window.location.pathname.includes('/login')) {
         window.location.href = '/admin/login'
       }
@@ -65,4 +61,11 @@ export const configApi = {
 
 export const authApi = {
   login: (email, password) => api.post('/api/auth/login', { email, password }),
+  me: () => api.get('/api/admin/me'),
+  logout: () => api.post('/api/admin/logout'),
+  changePassword: (currentPassword, newPassword) => api.post('/api/admin/change-password', {
+    current_password: currentPassword,
+    new_password: newPassword
+  }),
+  getLoginLogs: () => api.get('/api/admin/login-logs'),
 }

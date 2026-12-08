@@ -15,6 +15,10 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
         Pedidos
       </router-link>
+      <router-link to="/admin/seguridad" class="asidebar__link">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+        Seguridad
+      </router-link>
     </nav>
     <button class="asidebar__logout" @click="doLogout">Cerrar sesión</button>
   </aside>
@@ -25,7 +29,10 @@ import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
 const auth = useAuthStore()
 const router = useRouter()
-function doLogout() { auth.logout(); router.push('/admin/login') }
+async function doLogout() {
+  await auth.logout()
+  router.push('/admin/login')
+}
 </script>
 
 <style scoped>

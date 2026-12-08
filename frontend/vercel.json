@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/api/:path*", "destination": "https://bellaboutique.onrender.com/api/:path*" },
+    { "source": "/uploads/:path*", "destination": "https://bellaboutique.onrender.com/uploads/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

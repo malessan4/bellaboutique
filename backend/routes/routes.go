@@ -27,7 +27,7 @@ func Setup(db *gorm.DB, cfg *config.Config) *gin.Engine {
 	r.Use(cors.New(cors.Config{
 		AllowOrigins:     allowedOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "Accept"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "Accept", "X-Requested-With"},
 		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
 	}))
@@ -75,8 +75,13 @@ func Setup(db *gorm.DB, cfg *config.Config) *gin.Engine {
 		api.POST("/auth/login", middleware.RateLimiter(10, 5*time.Minute), authH.Login)
 
 		admin := api.Group("/admin")
-		admin.Use(middleware.AuthRequired(cfg.JWTSecret))
+		admin.Use(middleware.AuthRequired(cfg.JWTSecret, db))
 		{
+			admin.GET("/me", authH.Me)
+			admin.POST("/logout", authH.Logout)
+			admin.POST("/change-password", authH.ChangePassword)
+			admin.GET("/login-logs", authH.GetLoginLogs)
+
 			admin.POST("/upload", productH.UploadImage)
 			admin.POST("/products", productH.Create)
 			admin.PUT("/products/:id", productH.Update)

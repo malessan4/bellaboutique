@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 
 const routes = [
   { path: '/', component: () => import('@/views/HomeView.vue'), meta: { title: 'Bella Boutique — Moda Femenina & Lencería' } },
@@ -13,6 +14,7 @@ const routes = [
   { path: '/admin', component: () => import('@/views/admin/AdminDashboard.vue'), meta: { requiresAuth: true, title: 'Dashboard — Admin' } },
   { path: '/admin/productos', component: () => import('@/views/admin/AdminProducts.vue'), meta: { requiresAuth: true, title: 'Productos — Admin' } },
   { path: '/admin/pedidos', component: () => import('@/views/admin/AdminOrders.vue'), meta: { requiresAuth: true, title: 'Pedidos — Admin' } },
+  { path: '/admin/seguridad', component: () => import('@/views/admin/AdminSecurity.vue'), meta: { requiresAuth: true, title: 'Seguridad — Admin' } },
   { path: '/:pathMatch(.*)*', component: () => import('@/views/NotFoundView.vue'), meta: { title: 'Página no encontrada — Bella Boutique' } },
 ]
 
@@ -25,10 +27,17 @@ const router = createRouter({
   }
 })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   if (to.meta.title) document.title = to.meta.title
-  if (to.meta.requiresAuth && !localStorage.getItem('bb_token')) {
-    return next('/admin/login')
+  const auth = useAuthStore()
+
+  if (to.meta.requiresAuth) {
+    const ok = await auth.checkSession()
+    if (!ok) return next('/admin/login')
+  }
+  if (to.path === '/admin/login') {
+    const ok = await auth.checkSession()
+    if (ok) return next('/admin')
   }
   next()
 })

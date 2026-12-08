@@ -51,8 +51,10 @@ async function login() {
       error.value = 'Credenciales incorrectas'
     }
   } catch (e) {
-    if (e.response && e.response.status === 401) {
-      error.value = 'Credenciales incorrectas (Error 401)'
+    if (e.response?.data?.error) {
+      error.value = e.response.data.error
+    } else if (e.response && e.response.status === 401) {
+      error.value = 'Credenciales incorrectas'
     } else {
       error.value = 'Error al conectar con el servidor'
     }
