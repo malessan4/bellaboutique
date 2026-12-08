@@ -38,6 +38,10 @@
         <button type="submit" class="btn btn-primary btn-full" :disabled="loading" style="margin-top:var(--sp-4)">
           {{ loading ? 'Iniciando...' : 'Iniciar sesión' }}
         </button>
+
+        <router-link to="/" class="btn btn-ghost btn-full back-home">
+          ← Volver a la tienda
+        </router-link>
       </form>
     </div>
   </div>
@@ -90,4 +94,5 @@ async function login() {
 .pass-input { padding-right: 2.75rem; }
 .pass-toggle { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; color: var(--c-text-muted); padding: 0.25rem; }
 .pass-toggle:hover { color: var(--c-text); }
+.back-home { margin-top: var(--sp-3); font-size: 0.85rem; }
 </style>
