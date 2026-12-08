@@ -14,15 +14,72 @@
           <form @submit.prevent="submitPassword" class="sec-form">
             <div class="form-group">
               <label class="form-label">Contraseña actual</label>
-              <input type="password" class="form-input" v-model="pwdForm.current" required autocomplete="current-password" />
+              <div class="pass-wrap">
+                <input :type="showCurrent ? 'text' : 'password'" class="form-input pass-input" v-model="pwdForm.current" required autocomplete="current-password" />
+                <button
+                  type="button"
+                  class="pass-toggle"
+                  @click="showCurrent = !showCurrent"
+                  :aria-label="showCurrent ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                  :title="showCurrent ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                >
+                  <svg v-if="showCurrent" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                  </svg>
+                  <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+              </div>
             </div>
             <div class="form-group">
               <label class="form-label">Nueva contraseña</label>
-              <input type="password" class="form-input" v-model="pwdForm.next" required autocomplete="new-password" />
+              <div class="pass-wrap">
+                <input :type="showNext ? 'text' : 'password'" class="form-input pass-input" v-model="pwdForm.next" required autocomplete="new-password" />
+                <button
+                  type="button"
+                  class="pass-toggle"
+                  @click="showNext = !showNext"
+                  :aria-label="showNext ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                  :title="showNext ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                >
+                  <svg v-if="showNext" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                  </svg>
+                  <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+              </div>
             </div>
             <div class="form-group">
               <label class="form-label">Confirmar nueva contraseña</label>
-              <input type="password" class="form-input" v-model="pwdForm.confirm" required autocomplete="new-password" />
+              <div class="pass-wrap">
+                <input :type="showConfirm ? 'text' : 'password'" class="form-input pass-input" v-model="pwdForm.confirm" required autocomplete="new-password" />
+                <button
+                  type="button"
+                  class="pass-toggle"
+                  @click="showConfirm = !showConfirm"
+                  :aria-label="showConfirm ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                  :title="showConfirm ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                >
+                  <svg v-if="showConfirm" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                  </svg>
+                  <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+              </div>
             </div>
             <p class="form-error" v-if="pwdError">{{ pwdError }}</p>
             <button type="submit" class="btn btn-primary" :disabled="savingPwd">
@@ -95,6 +152,9 @@ const router = useRouter()
 const toast = inject('toast', null)
 
 const pwdForm = ref({ current: '', next: '', confirm: '' })
+const showCurrent = ref(false)
+const showNext = ref(false)
+const showConfirm = ref(false)
 const pwdError = ref('')
 const savingPwd = ref(false)
 const revoking = ref(false)
@@ -163,6 +223,10 @@ onMounted(async () => {
 .sec-card__title { font-size: 1.25rem; margin-bottom: var(--sp-2); }
 .sec-card__sub { font-size: 0.85rem; color: var(--c-text-muted); margin-bottom: var(--sp-6); }
 .sec-form { display: flex; flex-direction: column; gap: var(--sp-4); }
+.pass-wrap { position: relative; }
+.pass-input { padding-right: 2.75rem; }
+.pass-toggle { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; color: var(--c-text-muted); padding: 0.25rem; }
+.pass-toggle:hover { color: var(--c-text); }
 .sec-bullets { padding-left: 1.2rem; display: flex; flex-direction: column; gap: var(--sp-2); font-size: 0.85rem; color: var(--c-text-muted); }
 
 .table-wrap { border-radius: var(--r-lg); overflow-x: auto; }
