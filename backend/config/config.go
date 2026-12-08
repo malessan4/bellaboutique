@@ -9,18 +9,26 @@ import (
 )
 
 type Config struct {
-	DatabaseURL     string
-	JWTSecret       string
-	MPAccessToken   string
-	MPPublicKey     string
-	MPWebhookSecret string
-	FrontendURL     string
-	BackendURL      string
-	Port            string
-	AdminEmail      string
-	AdminPassword   string
-	Env             string
-	DemoMode        bool
+	DatabaseURL         string
+	JWTSecret           string
+	MPAccessToken       string
+	MPPublicKey         string
+	MPWebhookSecret     string
+	FrontendURL         string
+	BackendURL          string
+	Port                string
+	AdminEmail          string
+	AdminPassword       string
+	Env                 string
+	DemoMode            bool
+	CloudinaryCloudName string
+	CloudinaryAPIKey    string
+	CloudinaryAPISecret string
+	CloudinaryFolder    string
+}
+
+func (c *Config) HasCloudinary() bool {
+	return c.CloudinaryCloudName != "" && c.CloudinaryAPIKey != "" && c.CloudinaryAPISecret != ""
 }
 
 func Load() *Config {
@@ -41,37 +49,48 @@ func Load() *Config {
 	}
 
 	adminPwd := os.Getenv("ADMIN_PASSWORD")
+	if adminPwd == "" {
+		log.Fatal("ADMIN_PASSWORD es obligatorio")
+	}
+
 	if env == "production" {
-		if len(jwtSecret) < 32 || jwtSecret == "bella-boutique-secret-jwt-2024" {
-			log.Fatal("En produccion JWT_SECRET debe tener al menos 32 caracteres y no usar el valor por defecto")
+		if len(jwtSecret) < 32 {
+			log.Fatal("En produccion JWT_SECRET debe tener al menos 32 caracteres")
 		}
-		if adminPwd == "" || adminPwd == "Bella2024!" {
-			log.Fatal("En produccion ADMIN_PASSWORD es obligatorio y no puede ser el valor por defecto")
+		if len(adminPwd) < 10 {
+			log.Fatal("En produccion ADMIN_PASSWORD debe tener al menos 10 caracteres")
 		}
 	} else {
 		if len(jwtSecret) < 32 {
 			log.Println("ADVERTENCIA: JWT_SECRET tiene menos de 32 caracteres; usá una clave larga en produccion")
 		}
-		if adminPwd == "" {
-			adminPwd = "Bella2024!"
-			log.Println("ADVERTENCIA: ADMIN_PASSWORD no configurado, usando password por defecto solo para desarrollo")
+		if len(adminPwd) < 10 {
+			log.Println("ADVERTENCIA: ADMIN_PASSWORD tiene menos de 10 caracteres; usá una contraseña fuerte en produccion")
 		}
 	}
 
-	return &Config{
-		DatabaseURL:     dbURL,
-		JWTSecret:       jwtSecret,
-		MPAccessToken:   getEnv("MP_ACCESS_TOKEN", "TEST-placeholder"),
-		MPPublicKey:     getEnv("MP_PUBLIC_KEY", "TEST-placeholder"),
-		MPWebhookSecret: os.Getenv("MP_WEBHOOK_SECRET"),
-		FrontendURL:     getEnv("FRONTEND_URL", "http://localhost:5173"),
-		BackendURL:      getEnv("BACKEND_URL", "http://localhost:"+port),
-		Port:            port,
-		AdminEmail:      getEnv("ADMIN_EMAIL", "admin@bellaboutique.com"),
-		AdminPassword:   adminPwd,
-		Env:             env,
-		DemoMode:        strings.EqualFold(os.Getenv("DEMO_MODE"), "true"),
+	cfg := &Config{
+		DatabaseURL:         dbURL,
+		JWTSecret:           jwtSecret,
+		MPAccessToken:       os.Getenv("MP_ACCESS_TOKEN"),
+		MPPublicKey:         os.Getenv("MP_PUBLIC_KEY"),
+		MPWebhookSecret:     os.Getenv("MP_WEBHOOK_SECRET"),
+		FrontendURL:         getEnv("FRONTEND_URL", "http://localhost:5173"),
+		BackendURL:          getEnv("BACKEND_URL", "http://localhost:"+port),
+		Port:                port,
+		AdminEmail:          getEnv("ADMIN_EMAIL", "admin@bellaboutique.com"),
+		AdminPassword:       adminPwd,
+		Env:                 env,
+		DemoMode:            strings.EqualFold(os.Getenv("DEMO_MODE"), "true"),
+		CloudinaryCloudName: strings.TrimSpace(os.Getenv("CLOUDINARY_CLOUD_NAME")),
+		CloudinaryAPIKey:    strings.TrimSpace(os.Getenv("CLOUDINARY_API_KEY")),
+		CloudinaryAPISecret: strings.TrimSpace(os.Getenv("CLOUDINARY_API_SECRET")),
+		CloudinaryFolder:    getEnv("CLOUDINARY_FOLDER", "bellaboutique/products"),
 	}
+	if env == "production" && !cfg.HasCloudinary() {
+		log.Println("ADVERTENCIA: Cloudinary no configurado en produccion; las imagenes en ./uploads son efimeras")
+	}
+	return cfg
 }
 
 func getEnv(key, fallback string) string {

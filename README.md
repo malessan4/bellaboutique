@@ -6,7 +6,8 @@ E-commerce de moda femenina y lencería para mercado LATAM/Argentina.
 - **Frontend**: Vue 3 + Vite + Pinia + Vue Router
 - **Backend**: Go + Gin + GORM
 - **Base de datos**: PostgreSQL (Neon)
-- **Pagos**: MercadoPago Sandbox
+- **Pagos**: MercadoPago Checkout Pro (y `DEMO_MODE=true` opcional para demostraciones)
+- **Imágenes**: Cloudinary (con fallback local `./uploads` en desarrollo)
 
 ## Estructura del Proyecto
 ```
@@ -43,6 +44,6 @@ Tarjetas de prueba (Argentina):
 - ❌ Rechazado: `4000 0000 0000 0002`
 
 ## Admin Panel
-- URL: http://localhost:5173/admin
-- Email: admin@bellaboutique.com
-- Password: Bella2024! (configurable en .env)
+- URL: http://localhost:5173/admin (sin enlaces públicos en la tienda)
+- Email: configurado en `ADMIN_EMAIL` (`.env`)
+- Password: configurada en la variable `ADMIN_PASSWORD` del `.env` (puede cambiarse en cualquier momento desde `/admin/seguridad`)

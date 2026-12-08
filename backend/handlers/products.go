@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 
 	"bellaboutique/config"
 	"bellaboutique/models"
+	"bellaboutique/services"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -57,13 +59,21 @@ func (h *ProductHandler) UploadImage(c *gin.Context) {
 	}
 	defer src.Close()
 
-	buf := make([]byte, 512)
-	n, err := src.Read(buf)
-	if err != nil && err != io.EOF {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "No se pudo analizar el archivo"})
+	data, err := io.ReadAll(io.LimitReader(src, maxUploadSize+1))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "No se pudo leer el archivo"})
 		return
 	}
-	mimeType := http.DetectContentType(buf[:n])
+	if len(data) == 0 || len(data) > maxUploadSize {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "La imagen excede el limite permitido de 5 MB"})
+		return
+	}
+
+	sniffLen := len(data)
+	if sniffLen > 512 {
+		sniffLen = 512
+	}
+	mimeType := http.DetectContentType(data[:sniffLen])
 	ext, ok := allowedImageMimes[mimeType]
 	if !ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Formato de imagen no permitido (solo JPG, PNG, WEBP o GIF)"})
@@ -77,19 +87,37 @@ func (h *ProductHandler) UploadImage(c *gin.Context) {
 	}
 	filename := hex.EncodeToString(randBytes) + ext
 
+	if h.cfg.HasCloudinary() {
+		secureURL, err := services.UploadToCloudinary(
+			data,
+			filename,
+			h.cfg.CloudinaryCloudName,
+			h.cfg.CloudinaryAPIKey,
+			h.cfg.CloudinaryAPISecret,
+			h.cfg.CloudinaryFolder,
+		)
+		if err != nil {
+			log.Println("ERROR Cloudinary upload:", err.Error())
+			c.JSON(http.StatusBadGateway, gin.H{"error": "Error al subir imagen a Cloudinary"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"url": secureURL, "storage": "cloudinary"})
+		return
+	}
+
 	if err := os.MkdirAll("uploads", 0755); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al preparar directorio de imagenes"})
 		return
 	}
 	savePath := filepath.Join("uploads", filename)
-	if err := c.SaveUploadedFile(file, savePath); err != nil {
+	if err := os.WriteFile(savePath, data, 0644); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al guardar imagen"})
 		return
 	}
 
 	baseURL := strings.TrimRight(h.cfg.BackendURL, "/")
 	url := fmt.Sprintf("%s/uploads/%s", baseURL, filename)
-	c.JSON(http.StatusOK, gin.H{"url": url})
+	c.JSON(http.StatusOK, gin.H{"url": url, "storage": "local"})
 }
 
 func (h *ProductHandler) GetAll(c *gin.Context) {
@@ -302,7 +330,14 @@ func (h *ProductHandler) Delete(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Producto no encontrado"})
 		return
 	}
-	res := h.db.Delete(&models.Product{}, id)
+
+	var product models.Product
+	if err := h.db.First(&product, id).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Producto no encontrado"})
+		return
+	}
+
+	res := h.db.Delete(&product)
 	if res.Error != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al eliminar"})
 		return
@@ -311,6 +346,24 @@ func (h *ProductHandler) Delete(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Producto no encontrado"})
 		return
 	}
+
+	if h.cfg.HasCloudinary() && len(product.Images) > 0 {
+		for _, imgURL := range product.Images {
+			publicID := services.ExtractCloudinaryPublicID(imgURL, h.cfg.CloudinaryCloudName)
+			if publicID == "" {
+				continue
+			}
+			if err := services.DeleteFromCloudinary(
+				publicID,
+				h.cfg.CloudinaryCloudName,
+				h.cfg.CloudinaryAPIKey,
+				h.cfg.CloudinaryAPISecret,
+			); err != nil {
+				log.Printf("AVISO: no se pudo eliminar imagen %s de Cloudinary: %v", publicID, err)
+			}
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{"message": "Producto eliminado"})
 }
 
